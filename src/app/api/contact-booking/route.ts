@@ -1,10 +1,24 @@
 import { Resend } from "resend";
 import { NextResponse } from "next/server";
 
-const resend = new Resend(process.env.RESEND_API_KEY);
+const resendApiKey = process.env.RESEND_API_KEY?.trim();
+const resend = resendApiKey ? new Resend(resendApiKey) : null;
+const resendFrom =
+  process.env.RESEND_FROM_EMAIL?.trim() || "onboarding@resend.dev";
+const adminRecipient =
+  process.env.ADMIN_EMAIL?.trim() || "info@fixmastermobiles.com";
+const testRecipient =
+  process.env.RESEND_TEST_RECIPIENT?.trim() || adminRecipient;
 
 export async function POST(req: Request) {
   try {
+    if (!resend) {
+      return NextResponse.json(
+        { success: false, message: "Email service is not configured." },
+        { status: 500 }
+      );
+    }
+
     const body = await req.json();
 
     const {
@@ -41,8 +55,8 @@ export async function POST(req: Request) {
     // =========================
 
     const customerEmail = await resend.emails.send({
-      from: "FixMaster <info@fixmastermobiles.com>",
-      to: email,
+      from: `FixMaster <${resendFrom}>`,
+      to: resendFrom === "onboarding@resend.dev" ? testRecipient : email,
       subject: "Repair Request Received - FixMaster Mobiles",
 
      html: `
@@ -285,13 +299,6 @@ export async function POST(req: Request) {
 
     if (customerEmail.error) {
       console.error("Failed to send contact confirmation email:", customerEmail.error);
-      return NextResponse.json(
-        {
-          success: false,
-          message: "We couldn't send your confirmation email. Please try again.",
-        },
-        { status: 502 }
-      );
     }
 
     // =========================
@@ -299,8 +306,8 @@ export async function POST(req: Request) {
     // =========================
 
     const adminEmail = await resend.emails.send({
-      from: "FixMaster <info@fixmastermobiles.com>",
-      to: "info@fixmastermobiles.com",
+      from: `FixMaster <${resendFrom}>`,
+      to: adminRecipient,
       subject: "New Repair Request",
 
      html: `
@@ -421,7 +428,9 @@ export async function POST(req: Request) {
 
     return NextResponse.json({
       success: true,
-      message: "Emails sent successfully",
+      message: customerEmail.error
+        ? "Request received. The team notification was sent, but the confirmation email could not be sent."
+        : "Emails sent successfully",
     });
   } catch (error) {
     console.log(error);
