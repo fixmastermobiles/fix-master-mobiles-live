@@ -1,0 +1,5 @@
+{
+    "files.autoSave": "afterDelay",
+    "workbench.externalBrowser": "chrome",
+    "liveServer.settings.CustomBrowser": "chrome"
+}
